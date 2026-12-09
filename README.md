@@ -159,3 +159,5 @@ bash gradlew --no-daemon :app:assembleDebugAndroidTest
 ## 参与和反馈
 
 通过 [Issues](https://github.com/SRiftX/casttrace-android/issues) 报告可复现问题或提交功能建议。提交 PR 前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。反馈前请移除 Cookie、账号信息、设备标识和私人录制内容。
+
+也可以加入 QQ 群反馈 Bug，群号 **1121475767**：[点击加入群聊](https://qm.qq.com/q/zv3lWJy9uo)。

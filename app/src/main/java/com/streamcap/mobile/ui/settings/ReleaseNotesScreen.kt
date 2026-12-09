@@ -27,9 +27,11 @@ import androidx.compose.ui.unit.dp
 import com.streamcap.mobile.BuildConfig
 
 internal object ReleaseNotes {
-    const val VERSION = "0.2.22"
-    const val DATE = "2026-11-23"
+    const val VERSION = "0.2.23"
+    const val DATE = "2026-12-10"
     val changes = listOf(
+        "设置新增 QQ 群 Bug 反馈入口，首次打开可直接加入，也可以复制群号。",
+        "优化赞助二维码，保留原收款链接并移除中心头像。",
         "新手导览扩展到 11 步，覆盖保存目录、后台检测、电池优化、日志、平台和自动更新。",
         "使用说明补充后台启动、电池豁免、完整平台目录、诊断日志和自动更新操作。",
         "平台适配默认显示完整目录。平台总数、实测数量和目录更新时间显示在设置与适配页中。",

@@ -1,5 +1,8 @@
 package com.streamcap.mobile.ui.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
 import androidx.compose.foundation.layout.heightIn
 import android.content.Intent
 import android.os.PowerManager
@@ -513,6 +516,18 @@ fun SettingsScreen(
         }
         item {
             SettingsSection("关于") {
+                SettingsRow(title = "Bug 反馈 QQ 群", value = "$FEEDBACK_QQ_GROUP_NUMBER · 点击复制",
+                    modifier = Modifier.clickable {
+                        val clipboard = context.getSystemService(ClipboardManager::class.java)
+                        clipboard?.setPrimaryClip(ClipData.newPlainText("Bug 反馈 QQ 群", FEEDBACK_QQ_GROUP_NUMBER))
+                        Toast.makeText(context, "QQ群号已复制", Toast.LENGTH_SHORT).show()
+                    },
+                    trailing = {
+                        TextButton(onClick = { openFeedbackQqGroup(context) }) {
+                            Text("加入群聊")
+                        }
+                    })
+                HorizontalDivider()
                 SettingsRow(title = "支持者赞助", value = "感谢支持，扫码赞助完全自愿",
                     modifier = Modifier.clickable { showSupportDialog = true },
                     trailing = { Icon(Icons.Outlined.ChevronRight, null) })
