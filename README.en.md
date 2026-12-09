@@ -147,3 +147,5 @@ Application source is licensed under [Apache License 2.0](LICENSE); see [NOTICE]
 ## Contributing
 
 Report reproducible issues through [GitHub Issues](https://github.com/SRiftX/casttrace-android/issues) and read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Remove cookies, account details, device identifiers and private recordings from reports.
+
+You can also report bugs in our QQ group, **1121475767**. [Join the chat](https://qm.qq.com/q/zv3lWJy9uo).
