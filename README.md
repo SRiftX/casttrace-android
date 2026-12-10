@@ -15,7 +15,7 @@
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache--2.0-green"></a>
 </p>
 
-<p align="center"><a href="https://github.com/SRiftX/casttrace-android/releases"><strong>下载最新版 APK</strong></a> · <a href="CONTRIBUTING.md">参与开发</a> · <a href="ARCHITECTURE.md">架构说明</a> · <a href="https://github.com/SRiftX/casttrace-android/issues">反馈问题</a></p>
+<p align="center"><a href="https://github.com/SRiftX/casttrace-android/releases"><strong>下载最新版 APK</strong></a> · <a href="CONTRIBUTING.md">参与开发</a> · <a href="docs/development/ARCHITECTURE.md">架构说明</a> · <a href="https://github.com/SRiftX/casttrace-android/issues">反馈问题</a></p>
 
 ## 界面截图
 
@@ -123,7 +123,7 @@ APK 输出路径为 `app/build/outputs/apk/debug/app-debug.apk`。应用 id 保�
 
 ## 开发入口
 
-新贡献者先读 [CONTRIBUTING.md](CONTRIBUTING.md)，修改依赖注入、录制生命周期或数据边界前先读 [ARCHITECTURE.md](ARCHITECTURE.md)。维护版本和发布 APK 的步骤见 [RELEASING.md](RELEASING.md)。
+新贡献者先读 [CONTRIBUTING.md](CONTRIBUTING.md)，修改依赖注入、录制生命周期或数据边界前先读[架构说明](docs/development/ARCHITECTURE.md)。构建、平台验证和许可证资料见[文档索引](docs/README.md)。维护版本和发布 APK 的步骤见 [RELEASING.md](RELEASING.md)。
 
 生产代码位于 `app/src/main/java/com/streamcap/mobile/`：
 
@@ -154,7 +154,7 @@ bash gradlew --no-daemon :app:assembleDebugAndroidTest
 
 ## 许可证
 
-应用源码采用 [Apache License 2.0](LICENSE)，归属说明见 [NOTICE](NOTICE)。第三方组件仍采用各自许可证。FFmpegKit 是 LGPLv3 构建，其完整对应源码和二进制分发状态与应用许可证分别核验。发布前请查看 [THIRD_PARTY.md](THIRD_PARTY.md) 和 [FFMPEG-LICENSE.md](FFMPEG-LICENSE.md)。
+应用源码采用 [Apache License 2.0](LICENSE)，归属说明见 [NOTICE](NOTICE)。第三方组件仍采用各自许可证。FFmpegKit 是 LGPLv3 构建，其完整对应源码和二进制分发状态与应用许可证分别核验。发布前请查看[第三方组件说明](docs/licensing/THIRD_PARTY.md)和 [FFmpeg 许可证说明](docs/licensing/FFMPEG-LICENSE.md)。
 
 ## 参与和反馈
 

@@ -34,8 +34,15 @@ __pycache__/
 *.pyc
 
 # Local documentation and device QA evidence stay off GitHub, except the
-# shared build guide.
+# shared build guide and published documentation sections.
 /docs/*
+!/docs/README.md
 !/docs/BUILDING.md
+!/docs/development/
+!/docs/development/**
+!/docs/licensing/
+!/docs/licensing/**
+!/docs/platforms/
+!/docs/platforms/**
 /scripts/Test-Mate20Endurance.ps1
 /scripts/package_release_candidate.py

@@ -29,7 +29,7 @@ bash gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebu
 
 ## 修改约定
 
-- 保持修改范围明确，遵循现有 Kotlin、Compose 和 Hilt 约定；跨层职责先查阅 [ARCHITECTURE.md](ARCHITECTURE.md)。
+- 保持修改范围明确，遵循现有 Kotlin、Compose 和 Hilt 约定；跨层职责先查阅 [架构说明](docs/development/ARCHITECTURE.md)。
 - 新增平台时先更新 `PlatformCatalog`，只有通用解析器不足时才添加专用 Resolver，并为网址、别名和 Resolver 选择补充 JVM 测试。
 - 数据库修改必须提交 Room schema 和连续迁移，不要只增加 schema 版本号。
 - 修改录制、恢复、删除或导出时，确保失败不会丢失原始媒体；覆盖重试、暂停/停止、进程恢复及外部存储授权路径。
@@ -63,7 +63,7 @@ adb shell am instrument -w \
 3. PR 描述问题、触发条件、修改后的行为、验证结果和已知限制。
 4. 检查 diff 不包含密钥、私有诊断、真实录屏或本机路径。
 
-根目录 README、CONTRIBUTING、ARCHITECTURE、RELEASING、CHANGELOG 和 THIRD_PARTY，以及 `docs/BUILDING.md` 是对外维护文档。个人工作记录与设备原始证据仍留在本机 `docs/`，不会随构建指南一起提交。
+README、CONTRIBUTING、RELEASING 和 CHANGELOG 保留在根目录，方便 GitHub 和贡献者查找。架构说明、平台验证及许可证资料按主题收在 `docs/`。个人工作记录与设备原始证据仍留在本机 `docs/`，不会提交到仓库。
 
 不要提交 APK、AAB、AAR、签名私钥、密码、DPAPI 凭据、本机配置、数据库、Cookie、账号信息或私人录制内容。测试用 `preview.ts` 是公开的合成素材，规则见 `app/src/androidTest/assets/README.md`。
 

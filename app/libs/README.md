@@ -22,7 +22,7 @@ Gradle and CI enforce this pin. This is the LGPLv3 build containing FFmpeg
 n7.1.5 for arm64-v8a and x86_64. Do not substitute an arbitrary artifact.
 The formal Release does not redistribute this downloaded Maven binary. It uses
 the pinned source build and includes corresponding-source materials; see
-`RELEASING.md`, `FFMPEG-LICENSE.md` and
+`RELEASING.md`, `docs/licensing/FFMPEG-LICENSE.md` and
 `third_party/ffmpeg/source-build.json`.
 
 The build uses a generated compatibility AAR under `app/build/ffmpeg/`.

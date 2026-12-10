@@ -14,7 +14,7 @@
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache--2.0-green"></a>
 </p>
 
-<p align="center"><a href="https://github.com/SRiftX/casttrace-android/releases"><strong>Download the latest APK</strong></a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="ARCHITECTURE.md">Architecture</a> · <a href="https://github.com/SRiftX/casttrace-android/issues">Report an issue</a></p>
+<p align="center"><a href="https://github.com/SRiftX/casttrace-android/releases"><strong>Download the latest APK</strong></a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="docs/development/ARCHITECTURE.md">Architecture</a> · <a href="https://github.com/SRiftX/casttrace-android/issues">Report an issue</a></p>
 
 ## Screenshots
 
@@ -117,7 +117,7 @@ The Debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The app
 
 ## Developer Guide
 
-Start with [CONTRIBUTING.md](CONTRIBUTING.md). Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing dependency injection, recording lifecycle or data boundaries. See [RELEASING.md](RELEASING.md) for versioning and APK publishing.
+Start with [CONTRIBUTING.md](CONTRIBUTING.md). Read the [architecture guide](docs/development/ARCHITECTURE.md) before changing dependency injection, recording lifecycle or data boundaries. The [documentation index](docs/README.md) links to build, platform verification and licensing guides. See [RELEASING.md](RELEASING.md) for versioning and APK publishing.
 
 Production code is under `app/src/main/java/com/streamcap/mobile/`:
 
@@ -142,7 +142,7 @@ Instrumentation tests require a connected device or emulator. Real recording tes
 
 ## License
 
-Application source is licensed under [Apache License 2.0](LICENSE); see [NOTICE](NOTICE) for attribution. Third-party components retain their own licenses. FFmpegKit is an LGPLv3 build and its redistribution status is tracked separately from the application license. See [THIRD_PARTY.md](THIRD_PARTY.md) and [FFMPEG-LICENSE.md](FFMPEG-LICENSE.md).
+Application source is licensed under [Apache License 2.0](LICENSE); see [NOTICE](NOTICE) for attribution. Third-party components retain their own licenses. FFmpegKit is an LGPLv3 build and its redistribution status is tracked separately from the application license. See the [third-party component guide](docs/licensing/THIRD_PARTY.md) and [FFmpeg license guide](docs/licensing/FFMPEG-LICENSE.md).
 
 ## Contributing
 

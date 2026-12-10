@@ -82,9 +82,9 @@
 
 ## 可复测入口
 
-最新全目录设备预检见 [`qa/latest-device-preflight.json`](qa/latest-device-preflight.json)：11 项 MEDIA_OK、18 项无源、14 项失败、9 项没有房间样本（含仅计划/停运及小红书）。这次快照与前面的累积成品证据分开保存，不覆盖历史失败。
+最新全目录设备预检见 [`qa/latest-device-preflight.json`](../../qa/latest-device-preflight.json)：11 项 MEDIA_OK、18 项无源、14 项失败、9 项没有房间样本（含仅计划/停运及小红书）。这次快照与前面的累积成品证据分开保存，不覆盖历史失败。
 
-机器可读清单：[`qa/platform-coverage.json`](qa/platform-coverage.json)，包含全 52 项与持久房间样本。样本可能下播或过期；小红书没有有效直播间，不能复用目录充当房间。原始网页、临时签名流、Cookie、DB、APK 与录制视频不提交。
+机器可读清单：[`qa/platform-coverage.json`](../../qa/platform-coverage.json)，包含全 52 项与持久房间样本。样本可能下播或过期；小红书没有有效直播间，不能复用目录充当房间。原始网页、临时签名流、Cookie、DB、APK 与录制视频不提交。
 
 已安装 QA APK 后运行（不要在录制期间启动 instrumentation）：
 

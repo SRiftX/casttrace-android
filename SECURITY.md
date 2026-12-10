@@ -8,4 +8,4 @@
 
 报告建议包含受影响版本、复现前提、影响范围、最小复现步骤，以及脱敏后的证据。平台直播源不可用、普通界面错误和录制兼容性问题请使用 Bug 模板。
 
-依赖与许可证来源见 `THIRD_PARTY.md`、`app/libs/README.md` 和 `third_party/ffmpeg/manifest.json`。签名私钥、密码和用户凭据始终留在仓库之外。
+依赖与许可证来源见 `docs/licensing/THIRD_PARTY.md`、`app/libs/README.md` 和 `third_party/ffmpeg/manifest.json`。签名私钥、密码和用户凭据始终留在仓库之外。
