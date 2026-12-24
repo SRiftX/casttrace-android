@@ -13,6 +13,7 @@ class PlatformCatalogEvidenceTest {
             passingKeys.containsAll(
                 setOf(
                     "huya",
+                    "kuaishou",
                     "bilibili",
                     "douyu",
                     "yy",

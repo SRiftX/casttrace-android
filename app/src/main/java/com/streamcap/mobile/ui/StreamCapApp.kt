@@ -300,6 +300,12 @@ fun StreamCapApp(sharedUrl: String?, notificationRoomId: Long? = null, launchTok
                     initialUrl = sharedUrl,
                     onBack = navController::popBackStack,
                     onOpenBackup = { navController.navigate("backup") },
+                    onBatchSaved = {
+                        if (showSetupWizard) setupWizardStep = 2
+                        navController.popBackStack()
+                    },
+                    onViewRoom = { id -> navController.navigate(Routes.roomDetail(id)) },
+                    onBrowserSaved = { if (showSetupWizard) setupWizardStep = 2 },
                     onSaved = { roomId ->
                         if (showSetupWizard) {
                             setupWizardStep = 2

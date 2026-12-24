@@ -144,7 +144,7 @@ fun SetupWizardScreen(
             when (currentStep) {
                 0 -> {
                     Text("先添加一个直播间", style = MaterialTheme.typography.headlineSmall)
-                    Text("粘贴直播间链接并确认主播信息。添加后，向导会带你继续配置后台监控。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("粘贴链接、用浏览器搜索主播或批量导入。浏览时点底部「添加直播间」，添加完成后返回向导继续配置后台监控。", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = onAddRoom, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Outlined.Link, contentDescription = null)
                         Text("添加直播间", Modifier.padding(start = 8.dp))

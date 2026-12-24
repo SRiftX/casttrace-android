@@ -1,6 +1,5 @@
 package com.streamcap.mobile.danmaku
 
-import com.streamcap.mobile.platform.resolver.DESKTOP_USER_AGENT
 import com.streamcap.mobile.platform.resolver.balancedJson
 import com.streamcap.mobile.platform.resolver.getText
 import com.streamcap.mobile.platform.resolver.KuaishouResolver
@@ -11,16 +10,14 @@ import okhttp3.WebSocket
 import okio.ByteString.Companion.toByteString
 import org.json.JSONObject
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 
 class KuaishouDanmakuClient(client: OkHttpClient) : WebSocketChatClient(client) {
     override suspend fun prepare(context: DanmakuConnectContext): ChatConnection {
         val url = requireNotNull(context.roomUrl.toHttpUrlOrNull())
         require(url.host == "live.kuaishou.com") { "快手弹幕需要直播间地址" }
-        val headers = mapOf("User-Agent" to DESKTOP_USER_AGENT, "Referer" to "https://live.kuaishou.com/") +
-            context.cookie?.takeIf(String::isNotBlank)?.let { mapOf("Cookie" to it) }.orEmpty()
-        val page = httpClient.newBuilder().callTimeout(15, TimeUnit.SECONDS).build().getText(context.roomUrl, headers).body
+        val headers = KuaishouResolver.pageHeaders(context.cookie)
+        val page = httpClient.newBuilder().followRedirects(false).build().getText(context.roomUrl, headers).body
         val info = handshakeInfo(page)
         val token = info.optString("token").also { require(it.isNotBlank()) { "快手弹幕 token 为空" } }
         val liveId = info.optString("liveStreamId").also { require(it.isNotBlank()) { "快手直播标识为空" } }
@@ -48,11 +45,8 @@ class KuaishouDanmakuClient(client: OkHttpClient) : WebSocketChatClient(client) 
         internal fun handshakeInfo(page: String): JSONObject {
             val marker = Regex("\"wsFeedInfo\"\\s*:").find(page)
             if (marker != null) return JSONObject(balancedJson(page, page.indexOf('{', marker.range.last + 1)))
-            val room = KuaishouResolver.initialState(page).optJSONObject("liveroom")
-                ?: error("快手没有返回弹幕握手参数，请检查登录状态或稍后重试")
-            val playlist = room.optJSONArray("playList")
-            val active = room.optInt("activeIndex", 0)
-            val liveId = playlist?.optJSONObject(active)?.optJSONObject("liveStream")?.optString("id").orEmpty()
+            val room = KuaishouResolver.roomState(page)
+            val liveId = KuaishouResolver.activeRoom(room).optJSONObject("liveStream")?.optString("id").orEmpty()
             return JSONObject().put("token", room.optString("token"))
                 .put("liveStreamId", liveId)
                 .put("webSocketUrls", room.optJSONArray("websocketUrls") ?: room.optJSONArray("webSocketUrls"))

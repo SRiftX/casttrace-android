@@ -54,6 +54,17 @@ class TaskLogRepository(private val logDao: TaskLogDao) {
     suspend fun logsForExport(): List<TaskLogEntity> = logDao.recentForExport()
 
     suspend fun log(roomId: Long?, sessionId: Long?, level: String, eventType: String, message: String) {
+        insert(roomId, sessionId, level, eventType, message, System.currentTimeMillis())
+    }
+
+    private suspend fun insert(
+        roomId: Long?,
+        sessionId: Long?,
+        level: String,
+        eventType: String,
+        message: String,
+        createdAt: Long,
+    ) {
         logDao.insert(
             TaskLogEntity(
                 roomId = roomId,
@@ -61,6 +72,7 @@ class TaskLogRepository(private val logDao: TaskLogDao) {
                 level = level,
                 eventType = eventType,
                 message = com.streamcap.mobile.diagnostics.TaskLogExporter.sanitize(message),
+                createdAt = createdAt,
             ),
         )
     }
@@ -74,9 +86,16 @@ class TaskLogRepository(private val logDao: TaskLogDao) {
         minimumIntervalMillis: Long,
         now: Long = System.currentTimeMillis(),
     ): Boolean {
-        val lastLoggedAt = logDao.latestEventTime(roomId, eventType)
-        if (lastLoggedAt != null && now - lastLoggedAt < minimumIntervalMillis) return false
-        log(roomId, sessionId, level, eventType, message)
+        val previous = logDao.latestEvent(roomId, sessionId, eventType)
+        val safeMessage = com.streamcap.mobile.diagnostics.TaskLogExporter.sanitize(message)
+        val duplicateWithinInterval = previous?.let {
+            it.level == level &&
+                com.streamcap.mobile.diagnostics.TaskLogExporter.rateLimitSignature(it.message) ==
+                com.streamcap.mobile.diagnostics.TaskLogExporter.rateLimitSignature(safeMessage) &&
+                now - it.createdAt < minimumIntervalMillis
+        } == true
+        if (duplicateWithinInterval) return false
+        insert(roomId, sessionId, level, eventType, safeMessage, now)
         return true
     }
 }
@@ -202,6 +221,15 @@ class RoomRepository(
         options: RoomRecordingOptions = RoomRecordingOptions(),
     ): Long {
         val (normalizedInput, info) = urlResolver.resolve(url)
+        return insertResolvedRoom(normalizedInput, info, displayName, options)
+    }
+
+    internal suspend fun insertResolvedRoom(
+        normalizedInput: String,
+        info: LiveRoomInfo,
+        displayName: String?,
+        options: RoomRecordingOptions,
+    ): Long {
         if (roomDao.getByNormalizedUrl(info.normalizedUrl) != null) throw IllegalArgumentException("这个直播间已经在列表中")
         return roomDao.insert(
             LiveRoomEntity(
@@ -288,6 +316,10 @@ class ReminderRepository(
 
     suspend fun addReminder(url: String): Boolean {
         val (normalizedInput, info) = urlResolver.resolve(url)
+        return insertResolvedReminder(normalizedInput, info)
+    }
+
+    internal suspend fun insertResolvedReminder(normalizedInput: String, info: LiveRoomInfo): Boolean {
         return reminderDao.insert(
             LiveReminderEntity(
                 originalUrl = normalizedInput,

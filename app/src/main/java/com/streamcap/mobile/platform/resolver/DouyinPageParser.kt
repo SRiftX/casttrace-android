@@ -10,7 +10,16 @@ import com.streamcap.mobile.domain.model.StreamSource
 internal object DouyinPageParser {
     data class Result(val anchor: String?, val title: String?, val sourceText: String,
         val sources: List<StreamSource> = emptyList(), val roomStatus: Int? = null,
-        val roomId: String? = null, val webRoomId: String? = null)
+        val roomId: String? = null, val webRoomId: String? = null,
+        val diagnostics: Diagnostics = Diagnostics())
+
+    data class Diagnostics(
+        val scriptCount: Int = 0,
+        val payloadCount: Int = 0,
+        val roomDataFound: Boolean = false,
+        val streamDataFound: Boolean = false,
+        val pageMarker: String = "none",
+    )
 
     fun parse(html: String): Result {
         val document = Jsoup.parse(html)
@@ -32,16 +41,32 @@ internal object DouyinPageParser {
             findRoom(parseJson(json))
         }
         val room = roomInfo?.optJSONObject("room") ?: roomInfo
+        val streamData = room?.optJSONObject("stream_url") ?: room?.optJSONObject("streamUrl")
         val anchor = room?.optJSONObject("owner")?.cleanString("nickname")
             ?: roomInfo?.optJSONObject("anchor")?.cleanString("nickname")
             ?: document.select("[data-anchor-info]").firstNotNullOfOrNull {
                 (parseJson(it.attr("data-anchor-info")) as? JSONObject)?.cleanString("nickname")
             }
+        val sources = streamSources(streamData)
+        val lowerHtml = html.lowercase()
+        val lowerTitle = document.title().lowercase()
+        val pageMarker = when {
+            listOf("verify-center", "验证码", "安全验证", "访问过于频繁").any { lowerHtml.contains(it) } -> "verification"
+            lowerTitle.contains("登录") || listOf("login-form", "passport/login").any { lowerHtml.contains(it) } -> "login"
+            else -> "none"
+        }
         return Result(anchor, room?.cleanString("title"), payloads.joinToString("\n") + "\n" + html,
-            streamSources(room?.optJSONObject("stream_url") ?: room?.optJSONObject("streamUrl")),
+            sources,
             room?.optInt("status")?.takeIf { it > 0 },
             room?.cleanString("id_str") ?: room?.cleanString("idStr") ?: room?.cleanString("id"),
-            room?.optJSONObject("owner")?.let { it.cleanString("web_rid") ?: it.cleanString("webRid") })
+            room?.optJSONObject("owner")?.let { it.cleanString("web_rid") ?: it.cleanString("webRid") },
+            Diagnostics(
+                scriptCount = document.select("script").size,
+                payloadCount = payloads.size,
+                roomDataFound = roomInfo != null,
+                streamDataFound = streamData != null,
+                pageMarker = pageMarker,
+            ))
     }
 
     private fun streamSources(root: JSONObject?): List<StreamSource> {

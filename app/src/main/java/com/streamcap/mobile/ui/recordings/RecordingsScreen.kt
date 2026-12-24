@@ -46,7 +46,7 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.Deselect
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material3.DropdownMenu
@@ -249,7 +249,11 @@ fun RecordingsScreen(
         "最大" -> list.sortedWith(compareByDescending<RecordingSession> { it.totalBytes }.thenByDescending { it.id })
         else -> list.sortedWith(compareByDescending<RecordingSession> { it.startedAt }.thenByDescending { it.id })
     } }
-    LaunchedEffect(recordings.map { it.id }) { selectedIds = selectedIds.intersect(recordings.map { it.id }.toSet()) }
+    val selectable = if (multiSelectMode) filteredRecordings.filter { it.canManageFiles } else emptyList()
+    val selectableIds = selectable.mapTo(mutableSetOf()) { it.id }
+    val selected = selectable.filter { it.id in selectedIds }
+    val allSelected = selected.isNotEmpty() && selected.size == selectableIds.size
+    LaunchedEffect(selectableIds) { selectedIds = selectedIds.intersect(selectableIds) }
     LaunchedEffect(storedViewMode) {
         if (storedViewMode != null) viewMode = RecordingViewMode.fromStored(storedViewMode)
     }
@@ -279,28 +283,23 @@ fun RecordingsScreen(
                             IconButton(onClick = { selectedIds = emptySet(); multiSelectMode = false }) {
                             Icon(Icons.Outlined.Close, contentDescription = "退出多选")
                         }
-                        Text("已选 ${selectedIds.size} 项", style = MaterialTheme.typography.titleSmall,
+                        Text("已选 ${selected.size} 项", style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.weight(1f))
-                        Row(
-                            modifier = Modifier
-                                .clickable { selectedIds = filteredRecordings.filter { it.status !in activeRecordingStatuses }.map { it.id }.toSet() }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        IconButton(
+                            enabled = selectableIds.isNotEmpty(),
+                            onClick = { selectedIds = if (allSelected) emptySet() else selectableIds },
                         ) {
-                            Icon(Icons.Outlined.SelectAll, contentDescription = "全选当前筛选结果")
+                            if (allSelected) Icon(Icons.Outlined.Deselect, contentDescription = "取消全选")
+                            else Icon(Icons.Outlined.SelectAll, contentDescription = "全选当前筛选结果")
                         }
-                        IconButton(enabled = selectedIds.isNotEmpty() && exportProgress == null, onClick = {
+                        val canShare = selected.isNotEmpty() && selected.all { it.outputUri != null || it.outputUris.isNotEmpty() }
+                        IconButton(enabled = canShare && exportProgress == null, onClick = {
                             shareMode = VideoExportMode.ORIGINAL
-                            shareChoiceIds = selectedIds.toList()
+                            shareChoiceIds = selected.map { it.id }
                         }) { Icon(Icons.Outlined.Share, contentDescription = "分享已选文件") }
-                        IconButton(onClick = {
-                        confirmBatch = recordings.filter { it.id in selectedIds && it.status !in activeRecordingStatuses }.takeIf { it.isNotEmpty() }
+                        IconButton(enabled = selected.isNotEmpty() && exportProgress == null, onClick = {
+                            confirmBatch = selected
                         }) { Icon(Icons.Outlined.Delete, contentDescription = "删除已选文件") }
-                        IconButton(onClick = {
-                            recordings.filter { it.id in selectedIds && it.status in activeRecordingStatuses }.forEach { recording ->
-                                context.startService(com.streamcap.mobile.service.RecordingService.pauseIntent(context, recording.roomId))
-                            }
-                        }) { Icon(Icons.Outlined.Pause, contentDescription = "暂停并保存已选录制") }
                     }
                 }
             } else {
@@ -415,8 +414,8 @@ fun RecordingsScreen(
                     relatedRecording = if (logs.any { it.sessionId == recording.id && it.eventType == "RECORDING_COMPLETED" && it.message.contains("准备自动续录") }) {
                         recordings.filter { it.roomId == recording.roomId && it.id != recording.id && (it.startedAt ?: 0L) >= (recording.endedAt ?: Long.MAX_VALUE) }.minByOrNull { it.startedAt ?: Long.MAX_VALUE }
                     } else null,
-                    selected = recording.id in selectedIds,
-                    onSelect = { checked -> if (recording.status !in activeRecordingStatuses) selectedIds = if (checked) selectedIds + recording.id else selectedIds - recording.id },
+                    selected = recording.id in selectedIds && recording.canManageFiles,
+                    onSelect = { checked -> selectedIds = if (checked) selectedIds + recording.id else selectedIds - recording.id },
                     onRename = { source, name -> viewModel.rename(recording.id, source, name) },
                     onExportAll = {
                         exportChoiceId = recording.id
@@ -521,6 +520,9 @@ fun RecordingsScreen(
 
 }
 
+private val RecordingSession.canManageFiles: Boolean
+    get() = status == TaskStatus.COMPLETED || status == TaskStatus.PAUSED || status == TaskStatus.FAILED
+
 @Composable
 private fun RecordingRow(
     recording: RecordingSession,
@@ -559,18 +561,13 @@ private fun RecordingRow(
         TaskStatus.RECONNECTING,
         TaskStatus.FINALIZING,
     ) && (recording.outputUri != null || recording.temporaryPath?.let { java.io.File(it).exists() } == true)
-    val canDelete = recording.status !in setOf(
-        TaskStatus.STARTING,
-        TaskStatus.RECORDING,
-        TaskStatus.RECONNECTING,
-        TaskStatus.FINALIZING,
-    )
+    val canDelete = recording.canManageFiles
     LaunchedEffect(detailed) { detailsExpanded = detailed }
     Surface(
         modifier = Modifier
             .widthIn(max = 920.dp)
             .fillMaxWidth()
-            .clickable(enabled = canOpen || selectionMode) {
+            .clickable(enabled = if (selectionMode) canDelete else canOpen) {
                 if (selectionMode) onSelect(!selected) else onOpenRecording(recording.id)
             },
         shape = RoundedCornerShape(18.dp),

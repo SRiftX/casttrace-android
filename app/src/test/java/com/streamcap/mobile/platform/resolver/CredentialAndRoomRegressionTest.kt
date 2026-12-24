@@ -4,6 +4,8 @@ import com.streamcap.mobile.domain.model.PlatformCredential
 import com.streamcap.mobile.domain.model.LiveRoom
 import com.streamcap.mobile.domain.model.LiveStatus
 import com.streamcap.mobile.domain.model.TaskStatus
+import com.streamcap.mobile.diagnostics.DiagnosticFailure
+import com.streamcap.mobile.diagnostics.TaskLogExporter
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -51,6 +53,23 @@ class CredentialAndRoomRegressionTest {
         assertEquals(listOf("sessionid=fake; ttwid=fake", "sessionid=fake; ttwid=fake"), cookies)
         assertEquals("sessionid=fake; ttwid=fake", stream.headers["Cookie"])
         assertEquals("https://live.douyin.com/123", info.normalizedUrl)
+    }
+
+    @Test fun douyinMissingRoomDataIncludesSanitizedResponseDiagnostics() = runBlocking {
+        val resolver = DouyinResolver(client { "<html><title>Unexpected page</title></html>" })
+        val error = runCatching {
+            resolver.resolveRoom("https://live.douyin.com/123", PlatformCredential("douyin", "sessionid=private"))
+        }.exceptionOrNull()
+
+        val failure = requireNotNull(error)
+        assertTrue(failure.message.orEmpty().contains("HTTP=200"))
+        assertTrue(failure.message.orEmpty().contains("room=false"))
+        assertTrue(failure.message.orEmpty().contains("scripts=0"))
+        assertFalse(failure.message.orEmpty().contains("sessionid=private"))
+        val diagnostic = DiagnosticFailure.describe(failure)
+        assertTrue(diagnostic.contains("平台页面结构不符合解析器预期"))
+        assertTrue(TaskLogExporter.sanitize(diagnostic).contains("urlHits=0"))
+        assertFalse(TaskLogExporter.sanitize(diagnostic).contains("sessionid=private"))
     }
 
     @Test fun domesticMetadataReceivesCookie() = runBlocking {

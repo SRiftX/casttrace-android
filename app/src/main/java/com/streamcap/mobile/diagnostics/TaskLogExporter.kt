@@ -77,6 +77,12 @@ object TaskLogExporter {
         return sanitized
     }
 
+    internal fun rateLimitSignature(message: String): String = sanitize(message)
+        .replace(Regex("(?i)\\b(elapsed|netMs|parseMs)=\\d+(?:\\.\\d+)?(?:ms)?")) {
+            "${it.groupValues[1]}=*"
+        }
+        .replace(Regex("检查耗时=\\d+ms"), "检查耗时=*ms")
+
     private fun formatTime(timestamp: Long): String =
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault()).format(Date(timestamp))
 

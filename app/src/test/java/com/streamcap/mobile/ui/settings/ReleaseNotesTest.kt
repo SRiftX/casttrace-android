@@ -15,10 +15,10 @@ class ReleaseNotesTest {
     fun releaseNotesCoverTheDocumentedUserFacingChanges() {
         val content = ReleaseNotes.changes.joinToString(" ")
 
-        assertTrue(content.contains("完整平台目录"))
-        assertTrue(content.contains("使用说明"))
-        assertTrue(content.contains("自动更新"))
-        assertTrue(content.contains("电池优化"))
-        assertTrue(content.contains("日志"))
+        assertTrue(content.contains("浏览器搜索"))
+        assertTrue(content.contains("批量导入"))
+        assertTrue(content.contains("自动识别"))
+        assertTrue(content.contains("录制"))
+        assertTrue(content.contains("最近浏览"))
     }
 }

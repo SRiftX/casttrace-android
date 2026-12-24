@@ -15,6 +15,7 @@ import com.streamcap.mobile.data.repository.ReminderRepository
 import com.streamcap.mobile.data.repository.LiveStatusChecker
 import com.streamcap.mobile.data.repository.TaskLogRepository
 import com.streamcap.mobile.data.security.CredentialStore
+import com.streamcap.mobile.data.security.PlatformCookieInterceptor
 import com.streamcap.mobile.danmaku.RealDanmakuClientFactory
 import com.streamcap.mobile.danmaku.RecordingShareExporter
 import com.streamcap.mobile.danmaku.RecordingVideoExporter
@@ -53,11 +54,12 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun httpClient(networkPolicy: RecordingNetworkPolicy): OkHttpClient = OkHttpClient.Builder()
+    fun httpClient(networkPolicy: RecordingNetworkPolicy, credentialStore: CredentialStore): OkHttpClient = OkHttpClient.Builder()
         .addInterceptor { chain ->
             kotlinx.coroutines.runBlocking { networkPolicy.requireAllowed() }
             chain.proceed(chain.request())
         }
+        .addNetworkInterceptor(PlatformCookieInterceptor(credentialStore::cookieForRequest))
         .connectTimeout(20, TimeUnit.SECONDS)
         // Read timeout bounds inactivity, not the total lifetime of a live response.
         .readTimeout(30, TimeUnit.SECONDS)

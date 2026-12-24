@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.NetworkCell
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Delete
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
@@ -95,6 +96,7 @@ fun SettingsScreen(
     var showQualityDialog by remember { mutableStateOf(false) }
     var showIntervalDialog by remember { mutableStateOf(false) }
     var showTemplateDialog by remember { mutableStateOf(false) }
+    var templateToDelete by remember { mutableStateOf<RecordingTemplate?>(null) }
     var showSupportDialog by remember { mutableStateOf(false) }
     val templates by viewModel.templates.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
@@ -397,7 +399,9 @@ fun SettingsScreen(
                 templates.forEach { template ->
                     HorizontalDivider()
                     SettingsRow(title = template.name, value = "${template.format} · ${template.quality} · ${template.segmentSeconds / 60} 分钟分段 · ${template.intervalSeconds} 秒检查", trailing = {
-                        androidx.compose.material3.IconButton(onClick = { viewModel.deleteTemplate(template.name) }) { Icon(Icons.Outlined.Restore, contentDescription = "删除模板") }
+                        androidx.compose.material3.IconButton(onClick = { templateToDelete = template }) {
+                            Icon(Icons.Outlined.Delete, contentDescription = "删除模板 ${template.name}")
+                        }
                     })
                 }
                 HorizontalDivider()
@@ -597,6 +601,20 @@ fun SettingsScreen(
                 viewModel.setCheckIntervalSeconds(it.removeSuffix(" 秒").toInt())
                 showIntervalDialog = false
             },
+        )
+    }
+    templateToDelete?.let { template ->
+        AlertDialog(
+            onDismissRequest = { templateToDelete = null },
+            title = { Text("删除录制模板？") },
+            text = { Text("将删除「${template.name}」。已应用此模板的直播间会保留当前设置。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    templateToDelete = null
+                    viewModel.deleteTemplate(template.name)
+                }) { Text("删除") }
+            },
+            dismissButton = { TextButton(onClick = { templateToDelete = null }) { Text("取消") } },
         )
     }
     if (showTemplateDialog) {

@@ -39,7 +39,12 @@ class PlatformResolverFactoryTest {
 
         PlatformCatalog.resolverEntries.forEach { entry ->
             entry.domains.filterNot { it.startsWith(".") }.forEach { domain ->
-                val resolver = registry.resolverFor("https://www.$domain/")
+                val url = when (domain) {
+                    "live.kuaishou.com" -> "https://$domain/u/creator"
+                    "v.kuaishou.com" -> "https://$domain/share"
+                    else -> "https://www.$domain/"
+                }
+                val resolver = registry.resolverFor(url)
                 assertEquals(entry.resolverId, resolver.platformId)
             }
         }

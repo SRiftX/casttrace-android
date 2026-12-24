@@ -112,7 +112,8 @@ class PriorityPlatformRegressionTest {
         assertTrue(sources.size >= 2)
     }
     @Test fun kuaishouRateLimitIsAnErrorRatherThanOffline() {
-        val result = runCatching { KuaishouResolver.initialState("""<script>window.__INITIAL_STATE__ = {"liveroom":{"playList":[{"liveStream":{},"errorType":{"type":2,"title":"请求过快，请稍后重试"}}]}};window.other = {};</script>""") }
+        val page = """<script>window.__INITIAL_STATE__ = {"liveroom":{"playList":[{"liveStream":{},"isLiving":false,"errorType":{"type":2,"title":"请求过快，请稍后重试"}}]}};window.other = {};</script>"""
+        val result = runCatching { KuaishouResolver.activeRoom(KuaishouResolver.roomState(page)) }
         assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("请求过快"))
         assertFalse(KuaishouResolver(OkHttpClient()).supports("https://live.kuaishou.com.evil.test/u/x"))
     }

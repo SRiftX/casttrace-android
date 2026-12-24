@@ -199,7 +199,7 @@ class TaobaoResolver(client: OkHttpClient) : DynamicResolver(client) {
     override val platformId = "taobao"
     override fun supports(url: String) = url.hasHost("tb.cn", "tbzb.taobao.com")
     override suspend fun load(url: String, credential: PlatformCredential?): DynamicRoom {
-        val cookie = credential?.cookie.orEmpty()
+        val cookie = (credential?.webCookies?.get("h5api.m.taobao.com") ?: credential?.cookie).orEmpty()
         val token = Regex("(?:^|;\\s*)_m_h5_tk=([^;_]+)").find(cookie)?.groupValues?.get(1)
             ?: error("淘宝直播需要登录 Cookie 中的 _m_h5_tk")
         val h = headers(credential, "https://tbzb.taobao.com/")
