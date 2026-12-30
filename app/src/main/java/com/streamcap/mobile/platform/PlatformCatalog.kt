@@ -39,16 +39,16 @@ data class PlatformCatalogEntry(
 )
 
 object PlatformCatalog {
-    const val LAST_UPDATED = "2026-11-23"
+    const val LAST_UPDATED = "2026-12-24"
 
     val entries = listOf(
         PlatformCatalogEntry("custom", "HLS / FLV 直链", listOf(".m3u8", ".flv"), AndroidSupportStatus.AVAILABLE, resolverId = "direct"),
-        PlatformCatalogEntry("huya", "虎牙直播", listOf("huya.com", "hy.fan"), AndroidSupportStatus.AVAILABLE, verification = PlatformVerificationEvidence("2026-10-27", PlatformEvidenceLevel.SHORT_PASS, "281014 成品 116 秒通过媒体检查，正常录制收到 2 条真实弹幕。")),
+        PlatformCatalogEntry("huya", "虎牙直播", listOf("huya.com", "hy.fan"), AndroidSupportStatus.AVAILABLE, verification = PlatformVerificationEvidence("2026-12-10", PlatformEvidenceLevel.MIXED, "528300 的 36 秒成品可解码，视频包最大间隔 3.35 秒，连续性未通过。此前 281014 的 116 秒样本通过，收到 2 条弹幕。")),
         PlatformCatalogEntry("douyin", "抖音直播", listOf("douyin.com", "v.douyin.com"), AndroidSupportStatus.AVAILABLE, aliases = listOf("抖音"), verification = PlatformVerificationEvidence("2026-10-28", PlatformEvidenceLevel.BLOCKED, "本轮公开房间两次未取得线路；需要新的开播房间复测。")),
         PlatformCatalogEntry("stripchatgirls", "StripchatGirls", listOf("stripchat.com", "stripchatgirls.com"), AndroidSupportStatus.NEEDS_REVIEW, aliases = listOf("Stripchat", "Stripchat Girls")),
         PlatformCatalogEntry("bilibili", "B站直播", listOf("live.bilibili.com", "b23.tv"), AndroidSupportStatus.AVAILABLE, aliases = listOf("B站", "哔哩"), verification = PlatformVerificationEvidence("2026-10-27", PlatformEvidenceLevel.SHORT_PASS, "4350043 成品 123 秒通过解码与包间隔检查，收到 74 条真实弹幕。")),
         PlatformCatalogEntry("douyu", "斗鱼直播", listOf("douyu.com"), AndroidSupportStatus.AVAILABLE, verification = PlatformVerificationEvidence("2026-10-27", PlatformEvidenceLevel.SHORT_PASS, "252140 成品 125 秒通过媒体检查；本轮弹幕连接失败。")),
-        PlatformCatalogEntry("kuaishou", "快手直播", listOf("live.kuaishou.com"), AndroidSupportStatus.NEEDS_REVIEW, aliases = listOf("快手"), verification = PlatformVerificationEvidence("2026-10-27", PlatformEvidenceLevel.BLOCKED, "公开房间触发请求频率限制，无法完成设备取流和弹幕验收。")),
+        PlatformCatalogEntry("kuaishou", "快手直播", listOf("live.kuaishou.com", "v.kuaishou.com"), AndroidSupportStatus.NEEDS_REVIEW, aliases = listOf("快手"), verification = PlatformVerificationEvidence("2026-12-10", PlatformEvidenceLevel.MIXED, "majiangsaishi 的 33.5 秒 1080p 样本通过解码和视频包检查。其他样本曾触发频率限制，弹幕未验收。")),
         PlatformCatalogEntry("tiktok", "TikTok直播", listOf("tiktok.com"), AndroidSupportStatus.NEEDS_REVIEW),
         PlatformCatalogEntry("yy", "YY直播", listOf("yy.com"), AndroidSupportStatus.NEEDS_REVIEW, verification = PlatformVerificationEvidence("2026-10-27", PlatformEvidenceLevel.TEN_MINUTE_PASS, "636 秒成品专项通过；收到 16 条真实弹幕。20 分钟长稳尚未验证。")),
         PlatformCatalogEntry("rednote", "小红书直播", listOf("xiaohongshu.com", "xhslink.com", "app.xhs.cn"), AndroidSupportStatus.NEEDS_REVIEW, verification = PlatformVerificationEvidence("2026-10-27", PlatformEvidenceLevel.BLOCKED, "公开目录需要登录，未取得可验收的直播房间。")),

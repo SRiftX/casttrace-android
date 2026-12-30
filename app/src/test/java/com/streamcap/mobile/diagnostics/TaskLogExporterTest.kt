@@ -76,4 +76,13 @@ class TaskLogExporterTest {
         assertFalse(report.contains("secret"))
         assertFalse(report.contains("private"))
     }
+
+    @Test fun rateLimitSignatureIgnoresOnlyTimingChanges() {
+        val first = TaskLogExporter.rateLimitSignature("HTTP=200 marker=none elapsed=100ms netMs=90 parseMs=4")
+        val repeated = TaskLogExporter.rateLimitSignature("HTTP=200 marker=none elapsed=850ms netMs=840 parseMs=5")
+        val changedCause = TaskLogExporter.rateLimitSignature("HTTP=200 marker=verification elapsed=850ms netMs=840 parseMs=5")
+
+        assertTrue(first == repeated)
+        assertFalse(first == changedCause)
+    }
 }

@@ -2,6 +2,8 @@ package com.streamcap.mobile.data.repository
 
 import com.streamcap.mobile.data.database.LiveReminderDao
 import com.streamcap.mobile.data.database.LiveRoomDao
+import com.streamcap.mobile.data.database.LiveRoomEntity
+import com.streamcap.mobile.data.database.toDomain
 import com.streamcap.mobile.data.database.RecordingSessionDao
 import com.streamcap.mobile.data.database.RecordingSessionEntity
 import com.streamcap.mobile.data.database.TaskLogDao
@@ -16,6 +18,7 @@ import com.streamcap.mobile.domain.model.RoomRecordingOptions
 import com.streamcap.mobile.domain.model.StreamSource
 import com.streamcap.mobile.domain.model.TaskStatus
 import com.streamcap.mobile.platform.resolver.ResolverRegistry
+import com.streamcap.mobile.platform.resolver.RoomCheckResult
 import com.streamcap.mobile.platform.resolver.ShareLinkDiscovery
 import kotlinx.coroutines.flow.Flow
 
@@ -69,6 +72,8 @@ class StreamCapRepository(
     suspend fun enabledReminders(): List<LiveReminder> = reminderRepository.enabledReminders()
     suspend fun hasEnabledReminders(): Boolean = reminderRepository.hasEnabledReminders()
     suspend fun addReminder(url: String): Boolean = reminderRepository.addReminder(url)
+    internal suspend fun addPreviewedReminder(info: LiveRoomInfo): Boolean =
+        reminderRepository.insertResolvedReminder(info.normalizedUrl, info)
     suspend fun refreshReminderPreview(reminderId: Long) = reminderRepository.refreshPreview(reminderId)
     suspend fun importRoomAsReminder(roomId: Long): Boolean = reminderRepository.importRoomAsReminder(roomId)
     suspend fun setReminderEnabled(reminderId: Long, enabled: Boolean) =
@@ -100,6 +105,30 @@ class StreamCapRepository(
         roomRepository.updateRecordingOptions(roomId, options)
     suspend fun deleteRoom(roomId: Long) = roomRepository.deleteRoom(roomId)
     suspend fun previewRoom(url: String): Pair<LiveRoomInfo, Boolean> = roomRepository.previewRoom(url)
+
+    internal suspend fun addPreviewedRoom(info: LiveRoomInfo, options: RoomRecordingOptions): Long =
+        roomRepository.insertResolvedRoom(info.normalizedUrl, info, null, options)
+
+    internal suspend fun inspectBrowserRoom(url: String): RoomCheckResult {
+        val resolver = resolvers.resolverFor(url)
+        val credential = credentialStore.get(resolver.platformId)
+        val room = LiveRoomEntity(
+            originalUrl = url, normalizedUrl = url, platform = resolver.platformId, anchorName = "", roomTitle = null,
+        ).toDomain()
+        // These resolvers return the anchor and status together in a single room check.
+        if (resolver.platformId in setOf("huya", "douyin", "douyu", "kuaishou")) {
+            return resolver.checkRoom(room, credential)
+        }
+        val info = resolver.resolveRoom(url, credential)
+        val status = try {
+            resolver.checkLive(room.copy(normalizedUrl = info.normalizedUrl, anchorName = info.anchorName), credential)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            LiveStatus.UNKNOWN
+        }
+        return RoomCheckResult(status, info)
+    }
 
     suspend fun activeSessionForRoom(roomId: Long): RecordingSessionEntity? =
         recordingsRepository.activeSessionForRoom(roomId)

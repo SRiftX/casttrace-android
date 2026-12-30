@@ -5,6 +5,7 @@ import com.streamcap.mobile.domain.model.LiveRoomInfo
 import com.streamcap.mobile.domain.model.LiveStatus
 import com.streamcap.mobile.domain.model.PlatformCredential
 import com.streamcap.mobile.domain.model.StreamSource
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 
 /**
@@ -42,8 +43,12 @@ class DouyinResolver(private val client: OkHttpClient) : PlatformResolver {
             listOf("douyin.com", "webcast.amemv.com"), headers + ("User-Agent" to MOBILE_USER_AGENT))
         val sharePage = expanded.hasHost("webcast.amemv.com")
         val pageHeaders = if (sharePage) headers + ("User-Agent" to MOBILE_USER_AGENT) else headers
+        val requestStartedAt = System.nanoTime()
         val response = client.getText(expanded, pageHeaders)
+        val requestElapsedMs = (System.nanoTime() - requestStartedAt) / 1_000_000
+        val parseStartedAt = System.nanoTime()
         val page = DouyinPageParser.parse(response.body)
+        val parseElapsedMs = (System.nanoTime() - parseStartedAt) / 1_000_000
         val normalized = page.sourceText
             .replace("\\u0026", "&")
             .replace("\\u002F", "/")
@@ -55,6 +60,7 @@ class DouyinResolver(private val client: OkHttpClient) : PlatformResolver {
             .replace("\\u005F", "_")
             .replace("\\/", "/")
             .replace("&amp;", "&")
+        val fallbackUrlMatches = URL_PATTERN.findAll(normalized).count()
         val urls = page.sources.map { it.copy(headers = headers) }.ifEmpty { URL_PATTERN.findAll(normalized).map { match ->
             match.value.trimEnd('\\', '"', '\'', ',', '}').replace("\\u0026", "&")
         }.filter { it.contains(".flv", true) || it.contains(".m3u8", true) }
@@ -68,14 +74,49 @@ class DouyinResolver(private val client: OkHttpClient) : PlatformResolver {
             ?: "抖音主播 ${response.finalUrl.substringBefore('?').substringAfterLast('/')}"
         val title = page.title
         if (urls.isEmpty() && normalized.contains("verify-center", true)) {
-            throw IllegalStateException("抖音触发了访问验证，请稍后重试或更换网络")
+            throw IllegalStateException("抖音触发了访问验证；${failureDetails(
+                response, page, credential, fallbackUrlMatches, requestElapsedMs, parseElapsedMs,
+            )}")
         }
         if (urls.isEmpty() && page.roomStatus != 4) {
-            throw IllegalStateException("抖音页面未返回可识别的直播线路，无法确认是否下播，请检查登录态或稍后重试")
+            val reason = when (page.diagnostics.pageMarker) {
+                "verification" -> "抖音返回验证页面"
+                "login" -> "抖音返回登录页面"
+                else -> "抖音页面未返回可识别的直播线路，无法确认是否下播"
+            }
+            throw IllegalStateException("$reason；${failureDetails(
+                response, page, credential, fallbackUrlMatches, requestElapsedMs, parseElapsedMs,
+            )}")
         }
         val canonicalUrl = page.webRoomId?.takeIf { it.all(Char::isDigit) }
             ?.let { "https://live.douyin.com/$it" } ?: response.finalUrl.substringBefore('?')
         return DouyinData(canonicalUrl, nickname, title, if (page.roomStatus == 4) emptyList() else urls)
+    }
+
+    private fun failureDetails(
+        response: HttpText,
+        page: DouyinPageParser.Result,
+        credential: PlatformCredential?,
+        fallbackUrlMatches: Int,
+        requestElapsedMs: Long,
+        parseElapsedMs: Long,
+    ): String {
+        val finalUrl = response.finalUrl.toHttpUrlOrNull()
+        val finalPath = finalUrl?.encodedPath.orEmpty().lowercase()
+        val finalPage = when {
+            finalPath.contains("passport") || finalPath.contains("login") -> "login"
+            finalPath.matches(Regex(".*/\\d+/?")) -> "room"
+            else -> "other"
+        }
+        val contentType = response.contentType?.substringBefore(';')?.take(24) ?: "unknown"
+        val bodyBytes = response.body.toByteArray(Charsets.UTF_8).size
+        val parser = page.diagnostics
+        return "HTTP=${response.statusCode} host=${finalUrl?.host?.take(32) ?: "unknown"} type=$contentType bytes=$bodyBytes " +
+            "netMs=$requestElapsedMs parseMs=$parseElapsedMs credential=${credential?.cookie?.isNotBlank() == true} " +
+            "final=$finalPage marker=${parser.pageMarker} scripts=${parser.scriptCount} payloads=${parser.payloadCount} " +
+            "room=${parser.roomDataFound} stream=${parser.streamDataFound} status=${page.roomStatus ?: "?"} " +
+            "parsed=${page.sources.size} " +
+            "urlHits=$fallbackUrlMatches"
     }
 
     private fun qualityFromUrl(url: String): String = when {

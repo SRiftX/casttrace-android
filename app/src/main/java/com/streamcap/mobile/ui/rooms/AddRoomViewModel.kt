@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.streamcap.mobile.data.repository.StreamCapRepository
 import com.streamcap.mobile.data.preferences.AppPreferences
+import com.streamcap.mobile.data.preferences.UserSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,17 +19,29 @@ import com.streamcap.mobile.domain.model.MIN_SEGMENT_SECONDS
 import com.streamcap.mobile.data.preferences.RecordingTemplate
 import com.streamcap.mobile.domain.model.LiveRoomInfo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-data class ImportLine(
-    val original: String,
-    val url: String?,
-    val info: LiveRoomInfo? = null,
-    val status: String,
+internal fun UserSettings.newRoomOptions() = RoomRecordingOptions(
+    outputFormat = defaultFormat.takeIf { it in setOf("FLV", "TS", "MP4") } ?: "MP4",
+    quality = defaultQuality,
+    storageDirectoryUri = storageDirectoryUri,
+    checkIntervalSeconds = checkIntervalSeconds,
+    flvDirectDownload = true,
 )
 
-data class BatchImportResult(val added: Int, val skipped: Int, val failed: List<String>)
+data class ImportLine(
+    val original: String,
+    val info: LiveRoomInfo? = null,
+    val reason: String? = null,
+) {
+    val canImport: Boolean get() = info != null && reason == null
+    val status: String get() = reason ?: "可添加"
+}
+
+data class BatchImportResult(val added: Int, val skipped: Int, val failed: List<ImportLine>)
 
 data class AddRoomState(
     val url: String = "",
@@ -51,7 +64,8 @@ data class AddRoomState(
     val previewDuplicate: Boolean = false,
     val batchText: String = "",
     val batchPreview: List<ImportLine> = emptyList(),
-    val batchBusy: Boolean = false,
+    val batchProgress: String? = null,
+    val batchError: String? = null,
     val batchResult: BatchImportResult? = null,
 )
 
@@ -103,61 +117,81 @@ class AddRoomViewModel @Inject constructor(
         }
     }
 
-    fun setBatchText(value: String) = _state.update { it.copy(batchText = value, batchPreview = emptyList(), batchResult = null) }
+    fun setBatchText(value: String) = _state.update {
+        if (it.batchProgress != null) it
+        else it.copy(batchText = value, batchPreview = emptyList(), batchResult = null, batchError = null)
+    }
 
     fun previewBatch() {
-        if (RoomLinkInput.exceedsLimit(_state.value.batchText)) {
-            _state.update { it.copy(error = "一次最多导入 200 行，请拆分后重试") }
+        val snapshot = _state.value
+        if (snapshot.batchProgress != null) return
+        if (RoomLinkInput.exceedsLimit(snapshot.batchText)) {
+            _state.update { it.copy(batchError = "一次最多导入 200 行，请拆分后重试") }
             return
         }
-        val lines = RoomLinkInput.lines(_state.value.batchText)
+        val lines = RoomLinkInput.lines(snapshot.batchText)
         if (lines.isEmpty()) return
+        _state.update { it.copy(batchProgress = "正在预览", batchPreview = emptyList(), batchResult = null, batchError = null) }
         viewModelScope.launch {
-            _state.update { it.copy(batchBusy = true, batchPreview = emptyList(), batchResult = null) }
             val seen = mutableSetOf<String>()
+            val resolved = mutableMapOf<String, Pair<LiveRoomInfo, Boolean>>()
             val result = withContext(Dispatchers.IO) {
-                lines.map { original ->
+                lines.mapIndexed { index, original ->
+                    ensureActive()
+                    _state.update { it.copy(batchProgress = "正在预览 ${index + 1}/${lines.size}") }
                     val url = RoomLinkInput.extract(original)
-                    if (url == null) ImportLine(original, null, status = "格式错误：没有链接")
+                    if (url == null) ImportLine(original, reason = "格式错误：没有链接")
                     else try {
-                        val (info, duplicate) = repository.previewRoom(url)
+                        val (info, duplicate) = resolved.getOrPut(url) { repository.previewRoom(url) }
                         val repeated = !seen.add(info.normalizedUrl)
-                        ImportLine(original, url, info, when {
+                        ImportLine(original, info, when {
                             duplicate -> "已存在"
                             repeated -> "本次重复"
-                            else -> "可添加"
+                            else -> null
                         })
                     } catch (failure: Exception) {
-                        ImportLine(original, url, status = failure.message ?: "解析失败")
+                        ensureActive()
+                        ImportLine(original, reason = failure.message ?: "解析失败")
                     }
                 }
             }
-            _state.update { it.copy(batchBusy = false, batchPreview = result, error = null) }
+            _state.update { it.copy(batchProgress = null, batchPreview = result) }
         }
     }
 
     fun importBatch() {
-        val candidates = _state.value.batchPreview.filter { it.status == "可添加" }
-        if (candidates.isEmpty() || _state.value.batchBusy) return
+        val snapshot = _state.value
+        val candidates = snapshot.batchPreview.filter { it.canImport }
+        if (candidates.isEmpty() || snapshot.batchProgress != null) return
+        _state.update { it.copy(batchProgress = "正在添加", batchError = null) }
         viewModelScope.launch {
-            _state.update { it.copy(batchBusy = true) }
+            val defaults = try {
+                preferences.settings.first()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                _state.update { it.copy(batchProgress = null, batchError = "读取默认录制设置失败，请重试") }
+                return@launch
+            }
+            val options = defaults.newRoomOptions()
+            val failed = snapshot.batchPreview.filter { it.info == null }.toMutableList()
+            val skipped = snapshot.batchPreview.size - candidates.size - failed.size
             var added = 0
-            val failed = mutableListOf<String>()
             withContext(Dispatchers.IO) {
-                candidates.forEach { line ->
+                candidates.forEachIndexed { index, line ->
+                    ensureActive()
+                    _state.update { it.copy(batchProgress = "正在添加 ${index + 1}/${candidates.size}") }
                     try {
-                        repository.addRoom(requireNotNull(line.url))
+                        repository.addPreviewedRoom(requireNotNull(line.info), options)
                         added++
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (failure: Exception) {
-                        failed += "${line.original}：${failure.message ?: "添加失败"}"
+                        failed += ImportLine(line.original, reason = failure.message ?: "添加失败")
                     }
                 }
             }
-            val preview = _state.value.batchPreview
-            val skipped = preview.count { it.status == "已存在" || it.status == "本次重复" }
-            failed += preview.filter { it.status != "可添加" && it.status != "已存在" && it.status != "本次重复" }
-                .map { "${it.original}：${it.status}" }
-            _state.update { it.copy(batchBusy = false, batchResult = BatchImportResult(added, skipped, failed), batchPreview = emptyList()) }
+            _state.update { it.copy(batchProgress = null, batchResult = BatchImportResult(added, skipped, failed), batchPreview = emptyList()) }
         }
     }
 

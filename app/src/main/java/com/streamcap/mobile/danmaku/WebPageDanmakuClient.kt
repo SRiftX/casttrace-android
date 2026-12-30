@@ -73,7 +73,6 @@ class WebPageDanmakuClient(
                         return runCatching {
                             val builder = Request.Builder().url(url).header("User-Agent", DESKTOP_USER_AGENT)
                             val cookies = context.cookie?.takeIf(String::isNotBlank)
-                                ?: android.webkit.CookieManager.getInstance().getCookie(url.toString())
                             cookies?.let { builder.header("Cookie", it) }
                             client.newCall(builder.build()).execute().use { response ->
                                 check(response.isSuccessful && allowedHost(response.request.url.host))

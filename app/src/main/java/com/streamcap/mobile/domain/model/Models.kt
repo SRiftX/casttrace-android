@@ -139,4 +139,5 @@ data class StreamSource(
 data class PlatformCredential(
     val platform: String,
     val cookie: String,
+    val webCookies: Map<String, String> = emptyMap(),
 )

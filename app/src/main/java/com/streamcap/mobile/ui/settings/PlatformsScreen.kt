@@ -1,6 +1,5 @@
 package com.streamcap.mobile.ui.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,20 +23,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.streamcap.mobile.platform.AndroidSupportStatus
 import com.streamcap.mobile.platform.PlatformCatalog
 import com.streamcap.mobile.platform.PlatformCatalogEntry
+import com.streamcap.mobile.platform.PlatformLoginSites
 import com.streamcap.mobile.ui.theme.LiveTeal
 import com.streamcap.mobile.ui.theme.WarningAmber
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -54,6 +50,8 @@ fun PlatformsScreen(onBack: () -> Unit) {
     val needsReview = entries.count { it.resolverId in resolverIds && it.status == AndroidSupportStatus.NEEDS_REVIEW }
     val passedRecordingSamples = PlatformCatalog.entriesWithPassingRecordingSamples.size
     var showAllPlatforms by remember { mutableStateOf(true) }
+    var credentialPlatform by remember { mutableStateOf<PlatformCatalogEntry?>(null) }
+    var credentialRevision by remember { mutableIntStateOf(0) }
     val visibleEntries = remember(showAllPlatforms, entries, evidenceEntries) {
         if (showAllPlatforms) evidenceEntries + entries.filter { it.verification == null } else evidenceEntries
     }
@@ -99,17 +97,28 @@ fun PlatformsScreen(onBack: () -> Unit) {
                 }
             }
             items(visibleEntries, key = { it.key }) { entry ->
-                PlatformRow(viewModel, entry, entry.resolverId in resolverIds)
+                val hasCredential = remember(entry.key, credentialRevision) { viewModel.hasCredential(entry.key) }
+                PlatformRow(viewModel, entry, entry.resolverId in resolverIds, hasCredential) { credentialPlatform = entry }
             }
         }
+    }
+    credentialPlatform?.let { entry ->
+        PlatformCredentialDialog(
+            viewModel, entry,
+            onDismiss = { credentialPlatform = null },
+            onChanged = { credentialRevision++; credentialPlatform = null },
+        )
     }
 }
 
 @Composable
-private fun PlatformRow(viewModel: PlatformsViewModel, entry: PlatformCatalogEntry, resolverAvailable: Boolean) {
-    var showCredential by remember { mutableStateOf(false) }
-    var cookie by remember { mutableStateOf("") }
-    val credentialSupported = remember(entry.key) { viewModel.supportsCredentials(entry.key) }
+private fun PlatformRow(
+    viewModel: PlatformsViewModel,
+    entry: PlatformCatalogEntry,
+    resolverAvailable: Boolean,
+    hasCredential: Boolean,
+    onOpenCredentials: () -> Unit,
+) {
     val verification = entry.verification
     val color = when (entry.status) {
         AndroidSupportStatus.AVAILABLE, AndroidSupportStatus.FIRST_BATCH -> LiveTeal
@@ -170,49 +179,13 @@ private fun PlatformRow(viewModel: PlatformsViewModel, entry: PlatformCatalogEnt
                     style = MaterialTheme.typography.labelSmall,
                     color = color,
                 )
-                if (credentialSupported) {
-                    TextButton(onClick = {
-                        cookie = viewModel.credentialCookie(entry.key).orEmpty()
-                        showCredential = true
-                    }) { Text(if (viewModel.hasCredential(entry.key)) "已设置" else "设置 Cookie") }
+                if (PlatformLoginSites.forPlatform(entry.key) != null) {
+                    TextButton(onClick = onOpenCredentials) {
+                        Text(if (hasCredential) "管理登录态" else "设置登录态")
+                    }
                 }
             }
         }
-    }
-    if (showCredential) {
-        AlertDialog(
-            onDismissRequest = { showCredential = false },
-            title = { Text("${entry.name}登录 Cookie") },
-            text = {
-                OutlinedTextField(
-                    value = cookie,
-                    onValueChange = { cookie = it },
-                    label = { Text("Cookie") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    supportingText = {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("仅保存在本机，用于解析需要登录态的直播源")
-                            Text(
-                                "新手使用：1. 在浏览器登录 ${entry.name}；2. 打开开发者工具的 Network/网络，刷新直播页；3. 选择平台请求，在 Request Headers 中复制 Cookie 的值；4. 粘贴完整内容后保存。",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Text(
-                                "格式示例：sessionid=...; token=...（不要粘贴 Cookie: 这几个字）。Cookie 过期、换账号或提示鉴权失败时，重新复制并保存；不要发给他人。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.saveCredential(entry.key, cookie)
-                    showCredential = false
-                }) { Text("保存") }
-            },
-            dismissButton = { TextButton(onClick = { showCredential = false }) { Text("取消") } },
-        )
     }
 }
 

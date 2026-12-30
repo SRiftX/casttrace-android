@@ -74,7 +74,7 @@ val featureTourSteps = listOf(
     FeatureTourStep(
         FeatureTourAnchor.ADD_ROOM,
         "添加与搜索",
-        "点加号粘贴直播链接；主页的放大镜可展开搜索，快速找到已添加的主播。",
+        "点加号可粘贴链接、用浏览器搜索主播或批量导入。主页的放大镜可搜索已添加的主播。",
     ),
     FeatureTourStep(
         FeatureTourAnchor.REMINDERS,
@@ -114,7 +114,7 @@ val featureTourSteps = listOf(
     FeatureTourStep(
         FeatureTourAnchor.PLATFORM_SUPPORT,
         "查看平台支持",
-        "平台适配页列出各平台的解析状态、设备实测结果和弹幕能力；添加直播间前可先确认支持情况。",
+        "平台适配页列出解析状态、设备实测结果和弹幕能力。需要登录时，可以进入设置登录态，选择网页登录或手动粘贴 Cookie。",
     ),
     FeatureTourStep(
         FeatureTourAnchor.AUTOMATIC_UPDATES,

@@ -52,6 +52,16 @@ class DouyinPageParserTest {
         assertNull(parsed.title)
     }
 
+    @Test fun reportsVerificationPageShapeWithoutCopyingItsContents() {
+        val parsed = DouyinPageParser.parse("""<title>安全验证</title><script>captcha</script>""")
+
+        assertEquals("verification", parsed.diagnostics.pageMarker)
+        assertEquals(1, parsed.diagnostics.scriptCount)
+        assertEquals(0, parsed.diagnostics.payloadCount)
+        assertFalse(parsed.diagnostics.roomDataFound)
+        assertFalse(parsed.diagnostics.streamDataFound)
+    }
+
     @Test fun parsesMobileReflowRscWithoutRoundingRoomId() {
         val room = JSONObject().put("id", 7691516284797767000L).put("idStr", "7691516284797766427")
             .put("status", 2).put("title", "戟创电竞桌/电脑桌销量榜TOP1")

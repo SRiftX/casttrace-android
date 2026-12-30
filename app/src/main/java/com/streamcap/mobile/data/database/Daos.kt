@@ -231,8 +231,8 @@ interface TaskLogDao {
     @Query("SELECT * FROM task_logs WHERE roomId = :roomId AND level = 'ERROR' ORDER BY createdAt DESC LIMIT 1")
     fun observeLatestErrorForRoom(roomId: Long): Flow<TaskLogEntity?>
 
-    @Query("SELECT createdAt FROM task_logs WHERE roomId IS :roomId AND eventType = :eventType ORDER BY createdAt DESC, id DESC LIMIT 1")
-    suspend fun latestEventTime(roomId: Long?, eventType: String): Long?
+    @Query("SELECT * FROM task_logs WHERE roomId IS :roomId AND sessionId IS :sessionId AND eventType = :eventType ORDER BY createdAt DESC, id DESC LIMIT 1")
+    suspend fun latestEvent(roomId: Long?, sessionId: Long?, eventType: String): TaskLogEntity?
 
     @Insert
     suspend fun insert(log: TaskLogEntity)

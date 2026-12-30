@@ -19,8 +19,11 @@ class PlatformCatalogBatchTest : HiltGraphTest() {
         assertEquals(entries.size, entries.map { it.key }.distinct().size)
         entries.chunked(10).forEachIndexed { batchIndex, batch ->
             batch.forEach { entry ->
-                val url = if (entry.key == "custom") "https://example.com/live.m3u8"
-                    else "https://${entry.domains.first()}/live/123"
+                val url = when (entry.key) {
+                    "custom" -> "https://example.com/live.m3u8"
+                    "kuaishou" -> "https://${entry.domains.first()}/u/creator"
+                    else -> "https://${entry.domains.first()}/live/123"
+                }
                 val resolver = runCatching { registry.resolverFor(url) }
                 if (entry.key in registered) {
                     assertTrue("${entry.key} resolver is missing", resolver.isSuccess)

@@ -15,6 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,6 +72,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.streamcap.mobile.service.RecordingService
 import com.streamcap.mobile.data.preferences.RecordingTemplate
 
+private enum class AddMethod(val label: String) {
+    Paste("粘贴链接"), Browser("浏览器搜索"), Batch("批量导入")
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddRoomScreen(
@@ -78,12 +83,31 @@ fun AddRoomScreen(
     onBack: () -> Unit,
     onSaved: (Long) -> Unit,
     onOpenBackup: () -> Unit = {},
+    onBatchSaved: () -> Unit = onBack,
+    onViewRoom: (Long) -> Unit = onSaved,
+    onBrowserSaved: () -> Unit = {},
 ) {
     val viewModel: AddRoomViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val templates by viewModel.templates.collectAsStateWithLifecycle()
     var advanced by rememberSaveable { mutableStateOf(false) }
     var batchMode by rememberSaveable { mutableStateOf(false) }
+    var browsing by rememberSaveable { mutableStateOf(false) }
+    val singleScroll = rememberScrollState()
+    val batchScroll = rememberScrollState()
+    val batchProgress = state.batchProgress
+    val batchResult = state.batchResult
+    val batchBusy = batchProgress != null
+    val importCount = state.batchPreview.count { it.canImport }
+    val batchFailures = batchResult?.failed ?: state.batchPreview.filter { it.info == null }
+    val actionLabel = when {
+        !batchMode -> if (state.isSaving) "正在解析直播间" else "确认主播并添加"
+        batchProgress != null -> batchProgress
+        batchResult != null -> "完成"
+        state.batchPreview.isEmpty() -> "预览导入"
+        importCount == 0 -> "没有可添加的直播间"
+        else -> "确认添加 $importCount 个直播间"
+    }
     var choice by remember { mutableStateOf<ChoiceType?>(null) }
     var showMore by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -106,6 +130,10 @@ fun AddRoomScreen(
         }
     }
 
+    if (browsing) {
+        RoomBrowserScreen(onBack = { browsing = false }, onViewRoom = onViewRoom, onSaved = onBrowserSaved)
+        return
+    }
     Scaffold(
         // The outer app also owns a Scaffold. Disable the inner default system
         // inset calculation so portrait mode does not subtract the navigation
@@ -114,7 +142,7 @@ fun AddRoomScreen(
         topBar = {
             TopAppBar(
                 modifier = Modifier.statusBarsPadding(),
-                title = { Text(if (batchMode) "批量导入直播间" else "添加直播间") },
+                title = { Text(if (batchMode) "批量导入" else "添加直播间") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
@@ -122,7 +150,7 @@ fun AddRoomScreen(
                 },
                 actions = {
                     androidx.compose.foundation.layout.Box {
-                        IconButton(onClick = { showMore = true }) {
+                        IconButton(enabled = !batchBusy, onClick = { showMore = true }) {
                             Icon(Icons.Outlined.MoreVert, contentDescription = "更多添加方式")
                         }
                         DropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
@@ -147,30 +175,27 @@ fun AddRoomScreen(
             ) {
                 Button(
                     onClick = {
-                        if (batchMode) {
-                            if (state.batchPreview.isEmpty()) viewModel.previewBatch() else viewModel.importBatch()
-                        } else viewModel.save()
+                        when {
+                            !batchMode -> viewModel.save()
+                            batchResult != null -> if (batchResult.added > 0) onBatchSaved() else onBack()
+                            state.batchPreview.isEmpty() -> viewModel.previewBatch()
+                            else -> viewModel.importBatch()
+                        }
                     },
-                    enabled = if (batchMode) (state.batchText.isNotBlank() || state.batchPreview.isNotEmpty()) && !state.batchBusy
+                    enabled = if (batchMode) !batchBusy && state.batchText.isNotBlank() && (state.batchPreview.isEmpty() || importCount > 0)
                         else state.url.isNotBlank() && !state.isSaving,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { contentDescription = "确认主播并添加" }
+                        .semantics { contentDescription = actionLabel }
                         .padding(horizontal = 24.dp, vertical = 10.dp)
                         .heightIn(min = 52.dp),
                     shape = RoundedCornerShape(14.dp),
                 ) {
-                    if (state.isSaving || state.batchBusy) {
+                    if (state.isSaving || batchBusy) {
                         CircularProgressIndicator(modifier = Modifier.height(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.padding(start = 8.dp))
                     }
-                    Text(when {
-                        batchMode && state.batchBusy -> "正在处理"
-                        batchMode && state.batchPreview.isEmpty() -> "预览导入"
-                        batchMode -> "确认添加 ${state.batchPreview.count { it.status == "可添加" }} 个直播间"
-                        state.isSaving -> "正在解析直播间"
-                        else -> "确认主播并添加"
-                    })
+                    Text(actionLabel)
                 }
             }
         },
@@ -184,35 +209,62 @@ fun AddRoomScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(if (batchMode) batchScroll else singleScroll)
                 .widthIn(max = 1120.dp)
                 .align(Alignment.TopCenter)
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AddMethod.entries.forEach { method ->
+                    androidx.compose.material3.FilterChip(
+                        selected = method == (if (batchMode) AddMethod.Batch else AddMethod.Paste),
+                        enabled = !batchBusy && !state.isSaving,
+                        onClick = {
+                            when (method) {
+                                AddMethod.Browser -> browsing = true
+                                AddMethod.Batch -> {
+                                    if (state.batchText.isBlank() && state.url.isNotBlank()) viewModel.setBatchText(state.url)
+                                    batchMode = true
+                                }
+                                AddMethod.Paste -> batchMode = false
+                            }
+                        },
+                        label = { Text(method.label) },
+                    )
+                }
+            }
             if (batchMode) {
                 OutlinedTextField(
                     value = state.batchText,
                     onValueChange = viewModel::setBatchText,
+                    readOnly = batchBusy,
                     label = { Text("直播间链接，一行一个") },
                     minLines = 6,
                     maxLines = 12,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text("最多预览 200 行；仅导入房间链接，不包含账号凭据或保存目录。", style = MaterialTheme.typography.bodySmall)
-                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                state.batchPreview.forEachIndexed { index, line ->
-                    Text("${index + 1}. ${line.info?.platform ?: line.url ?: line.original} · ${line.info?.anchorName ?: line.status} · ${line.status}",
-                        style = MaterialTheme.typography.bodySmall)
-                }
-                state.batchResult?.let { result ->
+                Text("最多 200 行，支持分享文字。使用默认录制设置，跳过重复房间。添加后可在直播间开启自动录制。", style = MaterialTheme.typography.bodySmall)
+                state.batchError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                batchResult?.let { result ->
                     Text("已添加 ${result.added} · 跳过 ${result.skipped} · 失败 ${result.failed.size}")
-                    if (result.failed.isNotEmpty()) {
+                }
+                if (batchFailures.isNotEmpty() && importCount == 0 && !batchBusy) {
+                    Row {
                         TextButton(onClick = {
+                            viewModel.setBatchText(batchFailures.joinToString("\n") { it.original })
+                            viewModel.previewBatch()
+                        }) { Text("仅重试失败项") }
+                        TextButton(onClick = {
+                            val report = batchFailures.joinToString("\n") { "${it.original}：${it.status}" }
                             context.getSystemService(ClipboardManager::class.java)
-                                ?.setPrimaryClip(ClipData.newPlainText("导入失败项", result.failed.joinToString("\n")))
+                                ?.setPrimaryClip(ClipData.newPlainText("导入失败项", report))
                         }) { Text("复制失败项") }
                     }
+                }
+                (batchResult?.failed ?: state.batchPreview).forEachIndexed { index, line ->
+                    val name = line.info?.let { "${it.platform} · ${it.anchorName}" } ?: line.original
+                    Text("${index + 1}. $name · ${line.status}", style = MaterialTheme.typography.bodySmall)
                 }
             } else {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -272,8 +324,8 @@ fun AddRoomScreen(
             TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "收起高级设置" else "展开高级设置") }
             if (templates.isNotEmpty()) {
                 Text("快速应用模板", style = MaterialTheme.typography.labelSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    templates.take(4).forEach { template ->
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    templates.forEach { template ->
                         androidx.compose.material3.FilterChip(selected = false, onClick = { viewModel.applyTemplate(template) }, label = { Text(template.name, maxLines = 1) })
                     }
                 }

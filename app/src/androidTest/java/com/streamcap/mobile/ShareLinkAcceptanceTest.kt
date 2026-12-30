@@ -35,10 +35,10 @@ class ShareLinkAcceptanceTest : HiltGraphTest() {
         }
         // setContent runs on the main thread; wait until Compose has published its tree.
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText("URL").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("直播链接或分享文字").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("URL").performTextReplacement(text)
-        compose.onNodeWithText("识别链接并确认信息").performScrollTo().performClick()
+        compose.onNodeWithText("直播链接或分享文字").performTextReplacement(text)
+        compose.onNodeWithText("检测分享链接并确认主播").performScrollTo().performClick()
         compose.waitUntil(90_000) {
             compose.onAllNodesWithText("识别结果：$platform", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
@@ -48,7 +48,7 @@ class ShareLinkAcceptanceTest : HiltGraphTest() {
         assertTrue(info.anchorName.isNotBlank())
         if (existing == null) {
             // Reinsert the full share text to exercise the save path independently of preview normalization.
-            compose.onNodeWithText("URL").performScrollTo().performTextReplacement(text)
+            compose.onNodeWithText("直播链接或分享文字").performScrollTo().performTextReplacement(text)
             compose.onNodeWithContentDescription("确认主播并添加").performClick()
             compose.waitUntil(90_000) { saved.get() > 0 }
             val room = runBlocking { app.testGraph.repository.room(saved.get())!! }

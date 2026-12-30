@@ -47,11 +47,13 @@ Download the APK and checksums from [GitHub Releases](https://github.com/SRiftX/
 
 ## Features
 
-- Manage multiple rooms and import room links, shared text or batches.
+- Under Add room → Browser search, choose a platform and enter a streamer name or platform URL. When a room is recognized, the bottom panel shows the streamer and live status. Add a reminder or room and keep browsing. For saved rooms, open details or tap Record while live.
+- Use the browser menu to switch from desktop to mobile view or review and clear up to 20 recent rooms. Web pages reuse in-app login sessions. Room checks and recording use saved platform credentials. Some sites require their own search box or verification.
+- Choose Batch import on the Add room screen and paste up to 200 links or share messages, one per line. Preview the list, skip duplicates and retry failed entries separately.
 - Monitor live status in the background and schedule live reminders.
 - Recover from short disconnects, expired stream URLs and process restarts.
 - Save FLV, HLS/TS or MP4 recordings, including long-session segments.
-- Browse, seek, rename, delete, export and share saved videos.
+- Browse, seek, rename, delete, export and share saved videos. Changing the search or filters deselects recordings outside the results.
 - Capture text chat on supported platforms and export videos with chat overlays.
 - Back up room lists and app settings.
 
@@ -60,6 +62,10 @@ Background monitoring depends on notification permission, battery policy and ven
 ## Platform Support
 
 The platform catalog tracks supported, needs-review, planned and stopped entries. Current supported entry points include Huya, Douyin, Bilibili, Douyu and direct HLS/FLV URLs. Some other platforms require device, account or regional verification. Recognizing a shared link does not guarantee that a room is live or recordable. See [`PlatformCatalog.kt`](app/src/main/java/com/streamcap/mobile/platform/PlatformCatalog.kt) for the current status.
+
+Find Kuaishou rooms in Browser search or paste a `https://live.kuaishou.com/u/<creator-id>` URL or a Kuaishou short link that redirects to a live room. One short 1080p recording on MuMu passed media checks. Recording uses the HLS/FLV sources provided by each room. If Kuaishou rate-limits the request, try again later.
+
+For platforms that require an account, open Settings → Platform compatibility and select the platform's sign-in settings. Sign in on the official site in the built-in browser, then import the session, or paste a Cookie manually. CastTrace encrypts the saved session on the device. Check the room after importing to verify that recording is available.
 
 ## Build from Source
 

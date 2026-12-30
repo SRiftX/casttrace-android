@@ -9,6 +9,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.MediaType.Companion.toMediaType
 import org.json.JSONArray
@@ -20,7 +21,12 @@ internal const val DESKTOP_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
         "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-internal data class HttpText(val body: String, val finalUrl: String)
+internal data class HttpText(
+    val body: String,
+    val finalUrl: String,
+    val statusCode: Int,
+    val contentType: String?,
+)
 
 /** Stop at the room URL instead of requiring the final room HTML to load. */
 internal suspend fun OkHttpClient.expandRoomShareUrl(
@@ -36,7 +42,9 @@ internal suspend fun OkHttpClient.expandRoomShareUrl(
     repeat(5) {
         val request = Request.Builder().url(current).apply { headers.forEach(::header) }.build()
         val next = redirectClient.newCall(request).execute().use { response ->
-            check(response.code in listOf(301, 302, 303, 307, 308)) { "分享短链未返回直播间地址，请确认链接仍然有效" }
+            check(response.code in listOf(301, 302, 303, 307, 308)) {
+                "分享短链未返回直播间地址；${response.failureDetails()}"
+            }
             response.header("Location")?.let(current::resolve) ?: error("分享短链缺少跳转地址")
         }
         require(next.scheme == "https") { "分享链接跳转地址必须使用 HTTPS" }
@@ -57,10 +65,12 @@ internal suspend fun OkHttpClient.getText(
     val builder = Request.Builder().url(url)
     headers.forEach(builder::header)
     newBuilder().callTimeout(15, TimeUnit.SECONDS).build().newCall(builder.build()).execute().use { response ->
-        check(response.isSuccessful) { "请求失败：HTTP ${response.code}" }
+        check(response.isSuccessful) { "请求失败：${response.failureDetails()}" }
         HttpText(
             body = checkNotNull(response.body).string(),
             finalUrl = response.request.url.toString(),
+            statusCode = response.code,
+            contentType = response.header("Content-Type"),
         )
     }
 }
@@ -75,7 +85,7 @@ internal suspend fun OkHttpClient.postForm(
     val builder = Request.Builder().url(url).post(form)
     headers.forEach(builder::header)
     newBuilder().callTimeout(15, TimeUnit.SECONDS).build().newCall(builder.build()).execute().use { response ->
-        check(response.isSuccessful) { "请求失败：HTTP ${response.code}" }
+        check(response.isSuccessful) { "请求失败：${response.failureDetails()}" }
         checkNotNull(response.body).string()
     }
 }
@@ -89,9 +99,14 @@ internal suspend fun OkHttpClient.postJson(
     val builder = Request.Builder().url(url).post(json.toRequestBody("application/json; charset=utf-8".toMediaType()))
     headers.forEach(builder::header)
     newBuilder().callTimeout(15, TimeUnit.SECONDS).build().newCall(builder.build()).execute().use { response ->
-        check(response.isSuccessful) { "请求失败：HTTP ${response.code}" }
+        check(response.isSuccessful) { "请求失败：${response.failureDetails()}" }
         checkNotNull(response.body).string()
     }
+}
+
+private fun Response.failureDetails(): String {
+    val contentType = header("Content-Type")?.substringBefore(';')?.take(24) ?: "unknown"
+    return "HTTP $code host=${request.url.host} type=$contentType"
 }
 
 internal fun httpUrl(base: String, parameters: Map<String, String>): String =
